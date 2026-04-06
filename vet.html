@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NodoVet</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg:      #0a0e1a;
+    --surface: #111827;
+    --border:  #1e2d45;
+    --accent:  #00e5ff;
+    --accent2: #ff6b35;
+    --green:   #00ff9d;
+    --red:     #ff3d5a;
+    --text:    #e8f4f8;
+    --muted:   #4a6080;
+    --card:    #0d1520;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(0,229,255,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(255,107,53,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  /* ─── Header ─── */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+
+  .ble-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    transition: all .3s;
+  }
+  .ble-badge.connected {
+    color: var(--green);
+    border-color: var(--green);
+    box-shadow: 0 0 12px rgba(0,255,157,0.2);
+  }
+  .ble-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background .3s;
+  }
+  .ble-badge.connected .ble-dot {
+    background: var(--green);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.4; }
+  }
+
+  /* ─── Botón conectar ─── */
+  .btn-connect {
+    width: 100%;
+    padding: 16px;
+    background: transparent;
+    border: 1.5px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all .25s;
+    margin-bottom: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-connect::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity .25s;
+  }
+  .btn-connect:hover::after  { opacity: 0.08; }
+  .btn-connect:active::after { opacity: 0.15; }
+  .btn-connect.connected { border-color: var(--red); color: var(--red); }
+
+  /* ─── Selector de animal ─── */
+  .section-label {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .animal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .animal-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 12px;
+    cursor: pointer;
+    transition: all .2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+  }
+  .animal-card:active { transform: scale(0.96); }
+  .animal-card.selected {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.07);
+    box-shadow: 0 0 20px rgba(0,229,255,0.12);
+  }
+  .animal-card.selected .animal-name { color: var(--accent); }
+
+  /* Indicador "enviando" en la card */
+  .animal-card .sending-ring {
+    display: none;
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    border-top-color: transparent;
+    animation: spin .6s linear infinite;
+  }
+  .animal-card.sending .sending-ring { display: block; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .animal-icon { font-size: 32px; line-height: 1; }
+  .animal-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    transition: color .2s;
+  }
+  .animal-bpm {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ─── Panel de datos ─── */
+  .data-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .data-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .data-panel-title { font-size: 13px; font-weight: 700; }
+  .data-ts {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .bpm-display {
+    text-align: center;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .bpm-value {
+    font-size: 72px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--accent2);
+    font-variant-numeric: tabular-nums;
+    transition: color .3s;
+  }
+  .bpm-unit {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .bpm-status {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 12px;
+    border-radius: 20px;
+  }
+  .bpm-status.normal  { background: rgba(0,255,157,0.15); color: var(--green); }
+  .bpm-status.alerta  { background: rgba(255,61,90,0.15);  color: var(--red);   }
+  .bpm-status.waiting { background: rgba(74,96,128,0.2);   color: var(--muted); }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .metric {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .metric-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .metric-value { font-size: 20px; font-weight: 700; color: var(--text); }
+  .metric-unit  {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ─── Log ─── */
+  .log-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .log-panel summary {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    letter-spacing: 1px;
+  }
+  .log-content { margin-top: 10px; max-height: 160px; overflow-y: auto; }
+  .log-line {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    word-break: break-all;
+  }
+  .log-line.ok  { color: var(--green); }
+  .log-line.err { color: var(--red);   }
+
+  /* ─── Toast ─── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 12px 24px;
+    border-radius: 30px;
+    z-index: 999;
+    transition: transform .35s cubic-bezier(.22,1,.36,1);
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.ok   { border-color: var(--green); color: var(--green); }
+  #toast.err  { border-color: var(--red);   color: var(--red);   }
+
+  /* ─── Heartbeat ─── */
+  @keyframes heartbeat {
+    0%  { transform: scale(1);    }
+    14% { transform: scale(1.15); }
+    28% { transform: scale(1);    }
+    42% { transform: scale(1.1);  }
+    70% { transform: scale(1);    }
+  }
+  .heartbeat { display: inline-block; }
+  .heartbeat.beat { animation: heartbeat 0.6s ease-in-out; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">Nodo<span>Vet</span></div>
+    <div class="ble-badge" id="bleBadge">
+      <div class="ble-dot"></div>
+      <span id="bleStatus">Desconectado</span>
+    </div>
+  </header>
+
+  <button class="btn-connect" id="btnConnect" onclick="toggleBLE()">
+    ⚡ Conectar por Bluetooth
+  </button>
+
+  <div class="section-label">Seleccionar animal</div>
+  <div class="animal-grid" id="animalGrid"></div>
+
+  <div class="data-panel">
+    <div class="data-panel-header">
+      <div class="data-panel-title">
+        <span class="heartbeat" id="heartIcon">❤️</span> Datos en vivo
+      </div>
+      <div class="data-ts" id="dataTimestamp">—</div>
+    </div>
+
+    <div class="bpm-display">
+      <div class="bpm-value" id="bpmVal">—</div>
+      <div class="bpm-unit">lat / min</div>
+      <div><span class="bpm-status waiting" id="bpmStatus">Sin datos</span></div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric">
+        <div class="metric-label">Temp. Sujeto</div>
+        <div class="metric-value" id="mTempS">—</div>
+        <div class="metric-unit">°C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Temp. Ambiente</div>
+        <div class="metric-value" id="mTempA">—</div>
+        <div class="metric-unit">°C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Humedad</div>
+        <div class="metric-value" id="mHum">—</div>
+        <div class="metric-unit">%</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Sensación Térmica</div>
+        <div class="metric-value" id="mSens">—</div>
+        <div class="metric-unit">°C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Paquete #</div>
+        <div class="metric-value" id="mPkt">—</div>
+        <div class="metric-unit"> </div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Animal</div>
+        <div class="metric-value" id="mAnimal" style="font-size:14px">—</div>
+        <div class="metric-unit"> </div>
+      </div>
+    </div>
+  </div>
+
+  <details class="log-panel">
+    <summary>▸ LOG BLE</summary>
+    <div class="log-content" id="logContent"></div>
+  </details>
+
+</div>
+<div id="toast"></div>
+
+<script>
+const ANIMALES = [
+  { idx: 0, nombre: 'Perro_Grande',  icon: '🐕', bpmMin:  60, bpmMax: 130, label: 'Perro Grande'  },
+  { idx: 1, nombre: 'Perro_Pequeno', icon: '🐩', bpmMin: 100, bpmMax: 180, label: 'Perro Pequeño' },
+  { idx: 2, nombre: 'Borrego',       icon: '🐑', bpmMin:  60, bpmMax: 120, label: 'Borrego/Oveja' },
+  { idx: 3, nombre: 'Vaca',          icon: '🐄', bpmMin:  40, bpmMax:  80, label: 'Vaca/Bovino'   },
+];
+
+const SERVICE_UUID = '12345678-1234-1234-1234-123456789abc';
+const CHAR_CONFIG  = '12345678-1234-1234-1234-123456789ab1';
+const CHAR_STATUS  = '12345678-1234-1234-1234-123456789ab2';
+
+let device     = null;
+let configChar = null;
+let statusChar = null;
+let selectedIdx = 0;
+let connected   = false;
+
+// ─── Render grid ───────────────────────────────────────
+const grid = document.getElementById('animalGrid');
+ANIMALES.forEach(a => {
+  const card = document.createElement('div');
+  card.className = 'animal-card' + (a.idx === 0 ? ' selected' : '');
+  card.dataset.idx = a.idx;
+  card.innerHTML = `
+    <div class="sending-ring"></div>
+    <div class="animal-icon">${a.icon}</div>
+    <div class="animal-name">${a.label}</div>
+    <div class="animal-bpm">${a.bpmMin}–${a.bpmMax} BPM</div>
+  `;
+  card.addEventListener('click', () => seleccionarAnimal(a.idx));
+  grid.appendChild(card);
+});
+
+// ─── Seleccionar animal → envía config automático ──────
+async function seleccionarAnimal(idx) {
+  selectedIdx = idx;
+  document.querySelectorAll('.animal-card').forEach(c => {
+    c.classList.toggle('selected', parseInt(c.dataset.idx) === idx);
+    c.classList.remove('sending');
+  });
+
+  if (!connected || !configChar) return; // si no está conectado solo marca visualmente
+
+  // Animación de envío en la card
+  const card = document.querySelector(`.animal-card[data-idx="${idx}"]`);
+  card.classList.add('sending');
+
+  try {
+    const msg = 'ANIMAL:' + idx;
+    await configChar.writeValue(new TextEncoder().encode(msg));
+    log('✓ Config enviada: ' + ANIMALES[idx].label, 'ok');
+    toast('✓ ' + ANIMALES[idx].label + ' configurado', 'ok');
+  } catch (err) {
+    log('Error al enviar config: ' + err.message, 'err');
+    toast('Error: ' + err.message, 'err');
+  } finally {
+    card.classList.remove('sending');
+  }
+}
+
+// ─── BLE ───────────────────────────────────────────────
+async function toggleBLE() {
+  connected ? desconectar() : await conectar();
+}
+
+async function conectar() {
+  if (!navigator.bluetooth) {
+    toast('⚠️ Usa Chrome en Android', 'err');
+    return;
+  }
+  try {
+    log('Buscando NodoMedico_01...');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE_UUID] }],
+      optionalServices: [SERVICE_UUID]
+    });
+    device.addEventListener('gattserverdisconnected', onDesconectado);
+
+    const server  = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+
+    configChar = await service.getCharacteristic(CHAR_CONFIG);
+    statusChar = await service.getCharacteristic(CHAR_STATUS);
+
+    await statusChar.startNotifications();
+    statusChar.addEventListener('characteristicvaluechanged', onDatosRecibidos);
+
+    setConectado(true);
+    log('✓ Conectado a ' + device.name, 'ok');
+    toast('✓ Conectado', 'ok');
+
+    // Enviar animal actual automático al conectar
+    await seleccionarAnimal(selectedIdx);
+
+  } catch (err) {
+    log('Error BLE: ' + err.message, 'err');
+    toast('Error: ' + err.message, 'err');
+  }
+}
+
+function desconectar() {
+  if (device?.gatt.connected) device.gatt.disconnect();
+  setConectado(false);
+  toast('Desconectado', '');
+}
+
+function onDesconectado() {
+  setConectado(false);
+  log('Dispositivo desconectado', 'err');
+  toast('BLE desconectado', 'err');
+}
+
+function setConectado(val) {
+  connected = val;
+  const badge = document.getElementById('bleBadge');
+  badge.className = 'ble-badge' + (val ? ' connected' : '');
+  document.getElementById('bleStatus').textContent = val ? (device?.name || 'Conectado') : 'Desconectado';
+  const btn = document.getElementById('btnConnect');
+  btn.textContent = val ? '✕ Desconectar' : '⚡ Conectar por Bluetooth';
+  btn.className = 'btn-connect' + (val ? ' connected' : '');
+}
+
+// ─── Datos recibidos ───────────────────────────────────
+function onDatosRecibidos(event) {
+  const raw = new TextDecoder().decode(event.target.value);
+  log('RX: ' + raw, 'ok');
+
+  try {
+    const partes = {};
+    raw.split('|').forEach(par => {
+      const sep = par.indexOf(':');
+      if (sep > -1) partes[par.substring(0, sep).trim()] = par.substring(sep + 1).trim();
+    });
+
+    const bpm   = parseInt(partes['Frecuencia_Cardiaca'] || '0');
+    const tempS = parseFloat(partes['Temperatura_Sujeto']   || '0');
+    const tempA = parseFloat(partes['Temperatura_Ambiente'] || '0');
+    const hum   = parseFloat(partes['Humedad']              || '0');
+    const sens  = parseFloat(partes['Sensacion_Termica']    || '0');
+    const pkt   = partes['Paquete'] || '—';
+    const animal = partes['Animal'] || '—';
+
+    document.getElementById('bpmVal').textContent  = bpm > 0 ? bpm : '—';
+    document.getElementById('mTempS').textContent  = tempS.toFixed(1);
+    document.getElementById('mTempA').textContent  = tempA.toFixed(1);
+    document.getElementById('mHum').textContent    = hum.toFixed(0);
+    document.getElementById('mSens').textContent   = sens.toFixed(1);
+    document.getElementById('mPkt').textContent    = pkt;
+    document.getElementById('mAnimal').textContent = animal.replace(/_/g, ' ');
+
+    // Estado BPM
+    const cfg      = ANIMALES[selectedIdx];
+    const statusEl = document.getElementById('bpmStatus');
+    if (bpm === 0) {
+      statusEl.className = 'bpm-status waiting';
+      statusEl.textContent = 'Sin lectura';
+    } else if (bpm >= cfg.bpmMin && bpm <= cfg.bpmMax) {
+      statusEl.className = 'bpm-status normal';
+      statusEl.textContent = '✓ Normal';
+    } else {
+      statusEl.className = 'bpm-status alerta';
+      statusEl.textContent = '⚠ Fuera de rango';
+    }
+
+    // Timestamp
+    const now = new Date();
+    document.getElementById('dataTimestamp').textContent =
+      now.getHours().toString().padStart(2,'0') + ':' +
+      now.getMinutes().toString().padStart(2,'0') + ':' +
+      now.getSeconds().toString().padStart(2,'0');
+
+    // Latido animado
+    const icon = document.getElementById('heartIcon');
+    icon.classList.remove('beat');
+    void icon.offsetWidth;
+    icon.classList.add('beat');
+    setTimeout(() => icon.classList.remove('beat'), 700);
+
+  } catch(e) {
+    log('Error parseando: ' + e.message, 'err');
+  }
+}
+
+// ─── Utilidades ────────────────────────────────────────
+function log(msg, type) {
+  const c = document.getElementById('logContent');
+  const d = document.createElement('div');
+  d.className = 'log-line' + (type ? ' ' + type : '');
+  const ts = new Date();
+  d.textContent = '[' + ts.getHours().toString().padStart(2,'0') + ':' +
+                  ts.getMinutes().toString().padStart(2,'0') + ':' +
+                  ts.getSeconds().toString().padStart(2,'0') + '] ' + msg;
+  c.prepend(d);
+  while (c.children.length > 50) c.removeChild(c.lastChild);
+}
+
+let toastTimer;
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2800);
+}
+</script>
+</body>
+</html>
